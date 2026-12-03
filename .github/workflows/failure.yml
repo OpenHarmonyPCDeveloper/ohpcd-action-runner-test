@@ -1,0 +1,71 @@
+name: Failure paths
+
+# Dispatch only. Most jobs here end in a non-success state on purpose.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  broken:
+    name: Failing step
+    runs-on: ubuntu-latest
+    steps:
+      - name: This fails
+        run: |
+          echo "about to fail"
+          exit 3
+
+      - name: Never reached
+        run: echo "this line must not appear"
+
+  tolerated:
+    name: Tolerated job
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Fails, and the job is allowed to
+        run: exit 1
+
+  slow:
+    name: Timeout
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Sleeps past the job timeout
+        run: sleep 120
+
+  skipped:
+    name: Needs a failing job
+    needs: broken
+    runs-on: ubuntu-latest
+    steps:
+      - name: Never reached
+        run: echo "this job must not run"
+
+  after-failure:
+    name: Runs after a failure
+    needs: broken
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reached
+        run: echo "upstream failed and this job still ran"
+
+  after-tolerated:
+    name: Sees a tolerated job as success
+    needs: tolerated
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reached
+        run: echo "a tolerated job counts as success for needs"
+
+  summary:
+    name: Always runs
+    needs: [broken, tolerated, slow, skipped, after-failure, after-tolerated]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reached
+        run: echo "summary"

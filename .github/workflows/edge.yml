@@ -1,0 +1,26 @@
+name: Edge
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  smoke:
+    name: Workspace smoke
+    runs-on: [self-hosted, linux, edge]
+    timeout-minutes: 5
+    steps:
+      - name: Environment
+        run: |
+          uname -srm
+          id
+          pwd
+
+      - name: The workspace is writable
+        run: |
+          echo "edge" > edge.txt
+          mkdir -p out
+          mv edge.txt out/
+          cat out/edge.txt
+          ls -l out

@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  GREETING: set by the workflow
+
+jobs:
+  probe:
+    name: Probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        shell: [sh, bash]
+    steps:
+      - name: Environment
+        shell: ${{ matrix.shell }}
+        run: |
+          uname -srm
+          id
+          pwd
+          echo "GREETING=$GREETING"
+
+      - name: A handled failure does not stop the job
+        shell: ${{ matrix.shell }}
+        run: |
+          false || echo "handled"
+          echo "still running"
+
+      - name: A skipped step
+        if: false
+        shell: ${{ matrix.shell }}
+        run: echo "this line must not appear"
+
+      - name: A tolerated failure does not stop the job
+        continue-on-error: true
+        shell: ${{ matrix.shell }}
+        run: |
+          echo "before the failure"
+          false
+
+      - name: After the tolerated failure
+        shell: ${{ matrix.shell }}
+        run: echo "still running"
+
+      - name: Step environment
+        env:
+          STEP_ONLY: set on this step
+        shell: ${{ matrix.shell }}
+        run: echo "STEP_ONLY=$STEP_ONLY"
+
+      - name: Step environment is gone
+        shell: ${{ matrix.shell }}
+        run: echo "STEP_ONLY=${STEP_ONLY:-unset}"
+
+      - name: Files survive between steps
+        shell: ${{ matrix.shell }}
+        run: |
+          mkdir -p build
+          echo "built" > build/out.txt
+
+      - name: Working directory
+        working-directory: build
+        shell: ${{ matrix.shell }}
+        run: cat out.txt
+
+  report:
+    name: Report
+    needs: probe
+    runs-on: ubuntu-latest
+    steps:
+      - name: Order
+        run: echo "probe finished before this job"
+
+  on-push:
+    name: Only on push
+    needs: probe
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Event
+        run: echo "a push event reaches this job"

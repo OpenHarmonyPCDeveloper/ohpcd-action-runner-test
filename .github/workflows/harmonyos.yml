@@ -1,0 +1,26 @@
+name: HarmonyOS
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  smoke:
+    name: Device smoke
+    runs-on: [self-hosted, harmonyos]
+    timeout-minutes: 10
+    steps:
+      - name: Environment
+        shell: sh
+        run: |
+          uname -srm
+          id
+          pwd
+
+      - name: The workspace is writable
+        shell: sh
+        run: |
+          echo "device" > device.txt
+          cat device.txt
+          ls -l
