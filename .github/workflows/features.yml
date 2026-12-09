@@ -1,0 +1,160 @@
+# Features beyond plain run steps: checkout, local composite actions, hashFiles(), dispatch
+# inputs of four types, workflow commands, a problem matcher, secrets and variables (also one
+# passed to an action), job outputs, and an environment.
+
+name: Features
+
+on:
+  workflow_dispatch:
+    inputs:
+      who:
+        description: Who the local action greets
+        type: string
+        default: world
+      verbose:
+        description: Run the step that is guarded by this input
+        type: boolean
+        default: false
+      detail:
+        description: A value taken from a list
+        type: choice
+        options: [basic, full]
+        default: basic
+      wait_minutes:
+        description: Time limit for the waiting step, in minutes
+        type: number
+        default: 1
+
+permissions: {}
+
+jobs:
+  prepare:
+    name: Prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      greeting: ${{ steps.greet.outputs.text }}
+      tree_hash: ${{ steps.hash.outputs.hash }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Run a local composite action
+        id: greet
+        uses: ./.github/actions/greeting
+        with:
+          who: ${{ inputs.who }}
+
+      - name: What the action returned
+        env:
+          TEXT: ${{ steps.greet.outputs.text }}
+        run: echo "the action returned $TEXT"
+
+      - name: Hash files
+        id: hash
+        shell: bash
+        run: |
+          hash="${{ hashFiles('.github/workflows/*.yml', 'README.md') }}"
+          echo "hash: $hash"
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+
+      - name: Runs while the workflow files are checked out
+        if: ${{ hashFiles('.github/workflows/*.yml') != '' }}
+        run: echo "the workflow files are in the working directory"
+
+      - name: The inputs
+        env:
+          VERBOSE: ${{ inputs.verbose }}
+          DETAIL: ${{ inputs.detail }}
+          WAIT_MINUTES: ${{ inputs.wait_minutes }}
+        run: |
+          echo "verbose: $VERBOSE"
+          echo "detail: $DETAIL"
+          echo "wait_minutes: $WAIT_MINUTES"
+
+      - name: Runs only when verbose is on
+        if: ${{ inputs.verbose == 'true' }}
+        run: echo "verbose output"
+
+      - name: A time limit taken from an input
+        timeout-minutes: ${{ fromJSON(inputs.wait_minutes) }}
+        run: sleep 5
+
+      - name: Workflow commands
+        run: |
+          echo "::group::A group of lines"
+          echo "::notice title=Example::a notice attached to the run"
+          echo "::warning file=README.md,line=1,col=1,title=Example::a warning attached to a file"
+          echo "::endgroup::"
+
+      - name: Register a problem matcher
+        run: |
+          cat > problem-matcher.json <<'JSON'
+          {
+            "problemMatcher": [
+              {
+                "owner": "demo",
+                "severity": "warning",
+                "pattern": [
+                  {
+                    "regexp": "^(.*):(\\d+):(\\d+): (warning|error): (.*)$",
+                    "file": 1,
+                    "line": 2,
+                    "column": 3,
+                    "message": 5
+                  }
+                ]
+              }
+            ]
+          }
+          JSON
+          echo "::add-matcher::problem-matcher.json"
+
+      - name: Print lines that the problem matcher recognizes
+        run: |
+          echo "src/example.c:12:5: warning: an example warning"
+          echo "src/example.c:20:1: error: an example error"
+
+      - name: Remove the problem matcher
+        if: ${{ always() }}
+        run: echo "::remove-matcher owner=demo::"
+
+      - name: Mask a value
+        shell: bash
+        run: |
+          value="sample-$$-$RANDOM"
+          echo "::add-mask::$value"
+          echo "the value $value appears as *** in the log"
+
+      - name: Repository secrets and variables
+        env:
+          EXAMPLE_TOKEN: ${{ secrets.EXAMPLE_TOKEN }}
+          EXAMPLE_TEXT: ${{ vars.EXAMPLE_TEXT }}
+        run: |
+          if [ -n "$EXAMPLE_TOKEN" ]; then echo "EXAMPLE_TOKEN is set"; else echo "EXAMPLE_TOKEN is not set"; fi
+          echo "EXAMPLE_TEXT: ${EXAMPLE_TEXT:-not set}"
+
+      - name: Pass a secret to a local action
+        uses: ./.github/actions/token-report
+        env:
+          TOKEN: ${{ secrets.EXAMPLE_TOKEN }}
+
+      - name: Step summary
+        run: echo "## Features" >> "$GITHUB_STEP_SUMMARY"
+
+  preview:
+    name: Preview
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: preview
+      url: https://example.com/preview
+    steps:
+      - name: Outputs of the first job
+        env:
+          GREETING: ${{ needs.prepare.outputs.greeting }}
+          TREE_HASH: ${{ needs.prepare.outputs.tree_hash }}
+        run: |
+          echo "greeting: $GREETING"
+          echo "tree hash: $TREE_HASH"

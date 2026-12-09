@@ -1,3 +1,6 @@
+# A HarmonyOS device worker: environment, a writable workspace, and the runner context.
+# Only sh is assumed.
+
 name: HarmonyOS
 
 on:
@@ -24,3 +27,13 @@ jobs:
           echo "device" > device.txt
           cat device.txt
           ls -l
+
+      - name: The worker
+        shell: sh
+        env:
+          WORKER: ${{ runner.name }}
+          ARCHITECTURE: ${{ runner.arch }}
+        run: |
+          echo "worker: $WORKER"
+          echo "architecture: $ARCHITECTURE"
+          echo "os: $RUNNER_OS"

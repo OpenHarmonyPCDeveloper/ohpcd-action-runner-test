@@ -1,3 +1,6 @@
+# A worker that offers a working directory: environment, files, values passed between
+# steps with GITHUB_ENV and GITHUB_OUTPUT, and a step summary.
+
 name: Edge
 
 on:
@@ -24,3 +27,19 @@ jobs:
           mv edge.txt out/
           cat out/edge.txt
           ls -l out
+
+      - name: Save values for later steps
+        id: meta
+        run: |
+          echo "BUILD_DIR=out" >> "$GITHUB_ENV"
+          echo "version=0.1.0" >> "$GITHUB_OUTPUT"
+
+      - name: Read them back
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          echo "BUILD_DIR=$BUILD_DIR"
+          echo "VERSION=$VERSION"
+
+      - name: Step summary
+        run: echo "The workspace is writable and values passed between steps." >> "$GITHUB_STEP_SUMMARY"

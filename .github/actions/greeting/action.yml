@@ -1,0 +1,22 @@
+name: Greeting
+description: Writes a greeting to its text output.
+
+inputs:
+  who:
+    description: Who is greeted
+    default: world
+
+outputs:
+  text:
+    description: The greeting
+    value: "${{ steps.greet.outputs.text }}"
+
+runs:
+  using: composite
+  steps:
+    - name: Greet
+      id: greet
+      shell: sh
+      env:
+        WHO: ${{ inputs.who }}
+      run: echo "text=Hello, $WHO" >> "$GITHUB_OUTPUT"

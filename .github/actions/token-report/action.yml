@@ -1,0 +1,14 @@
+name: Token report
+description: Says whether a token arrived in the environment. The token itself is never printed.
+
+runs:
+  using: composite
+  steps:
+    - name: Check the token
+      shell: sh
+      run: |
+        if [ -n "$TOKEN" ]; then
+          echo "a token arrived"
+        else
+          echo "no token arrived"
+        fi

@@ -1,3 +1,7 @@
+# Core job syntax: a matrix over two shells, environment variables at three levels, expressions
+# in env and run, step and job conditions, skipped and tolerated steps, working directories,
+# job outputs and needs.
+
 name: CI
 
 on:
@@ -16,6 +20,10 @@ jobs:
     strategy:
       matrix:
         shell: [sh, bash]
+    env:
+      GREETING: set by the job
+    outputs:
+      artifact: ${{ steps.build.outputs.artifact }}
     steps:
       - name: Environment
         shell: ${{ matrix.shell }}
@@ -24,6 +32,16 @@ jobs:
           id
           pwd
           echo "GREETING=$GREETING"
+
+      - name: Expressions in env and run
+        shell: ${{ matrix.shell }}
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref_name }}
+        run: |
+          echo "event: $EVENT"
+          echo "ref: $REF"
+          echo "attempt: ${{ github.run_attempt }}"
 
       - name: A handled failure does not stop the job
         shell: ${{ matrix.shell }}
@@ -35,6 +53,11 @@ jobs:
         if: false
         shell: ${{ matrix.shell }}
         run: echo "this line must not appear"
+
+      - name: A step that runs for manual runs only
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        shell: ${{ matrix.shell }}
+        run: echo "a manual run reaches this step"
 
       - name: A tolerated failure does not stop the job
         continue-on-error: true
@@ -49,13 +72,18 @@ jobs:
 
       - name: Step environment
         env:
+          GREETING: set on the step
           STEP_ONLY: set on this step
         shell: ${{ matrix.shell }}
-        run: echo "STEP_ONLY=$STEP_ONLY"
+        run: |
+          echo "GREETING=$GREETING"
+          echo "STEP_ONLY=$STEP_ONLY"
 
       - name: Step environment is gone
         shell: ${{ matrix.shell }}
-        run: echo "STEP_ONLY=${STEP_ONLY:-unset}"
+        run: |
+          echo "GREETING=$GREETING"
+          echo "STEP_ONLY=${STEP_ONLY:-unset}"
 
       - name: Files survive between steps
         shell: ${{ matrix.shell }}
@@ -68,19 +96,30 @@ jobs:
         shell: ${{ matrix.shell }}
         run: cat out.txt
 
+      - name: Report a file as a job output
+        id: build
+        shell: ${{ matrix.shell }}
+        run: echo "artifact=out.txt" >> "$GITHUB_OUTPUT"
+
   report:
     name: Report
     needs: probe
     runs-on: ubuntu-latest
     steps:
       - name: Order
-        run: echo "probe finished before this job"
+        env:
+          ARTIFACT: ${{ needs.probe.outputs.artifact }}
+          RESULT: ${{ needs.probe.result }}
+        run: |
+          echo "probe finished before this job (result: $RESULT)"
+          echo "artifact reported by probe: $ARTIFACT"
+          echo "GREETING=$GREETING"
 
-  on-push:
-    name: Only on push
+  on-dispatch:
+    name: Only on manual runs
     needs: probe
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     steps:
       - name: Event
-        run: echo "a push event reaches this job"
+        run: echo "a manual run reaches this job"

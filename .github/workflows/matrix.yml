@@ -1,0 +1,95 @@
+# Matrix and concurrency: a matrix with exclude and include, fail-fast and max-parallel,
+# the strategy context, a concurrency group, and the steps that still run after a
+# cancellation. Dispatch it twice in a row to see the group at work.
+
+name: Matrix and concurrency
+
+on:
+  workflow_dispatch:
+    inputs:
+      break_one_row:
+        description: Make one matrix row fail
+        type: boolean
+        default: false
+      hold_seconds:
+        description: How long the second job waits before it finishes
+        type: number
+        default: 5
+      cancel_older:
+        description: Cancel the run of this group that is still in progress
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ inputs.cancel_older == 'true' }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shell: [sh, bash]
+        theme: [light, dark]
+        exclude:
+          - shell: sh
+            theme: dark
+        include:
+          - shell: bash
+            theme: high-contrast
+    steps:
+      - name: Combination
+        shell: ${{ matrix.shell }}
+        run: |
+          echo "shell: ${{ matrix.shell }}"
+          echo "theme: ${{ matrix.theme }}"
+          echo "fail-fast: ${{ strategy.fail-fast }}"
+          echo "max-parallel: ${{ strategy.max-parallel }}"
+          echo "row ${{ strategy.job-index }} of ${{ strategy.job-total }}"
+
+      - name: Fail one row on request
+        if: ${{ inputs.break_one_row == 'true' && matrix.shell == 'bash' && matrix.theme == 'light' }}
+        shell: ${{ matrix.shell }}
+        run: exit 1
+
+  hold:
+    name: Hold
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Wait
+        env:
+          HOLD_SECONDS: ${{ inputs.hold_seconds }}
+        run: sleep "$HOLD_SECONDS"
+
+      - name: Reached when the wait finished
+        run: echo "the wait finished"
+
+      - name: Reached only after a cancellation
+        if: ${{ cancelled() }}
+        run: echo "the run was cancelled while this job waited"
+
+      - name: Reached either way
+        if: ${{ always() }}
+        run: echo "cleanup"
+
+  report:
+    name: Report
+    needs: [build, hold]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Results
+        env:
+          BUILD: ${{ needs.build.result }}
+          HOLD: ${{ needs.hold.result }}
+        run: |
+          echo "build: $BUILD"
+          echo "hold: $HOLD"

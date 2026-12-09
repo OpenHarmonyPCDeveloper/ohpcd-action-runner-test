@@ -1,6 +1,7 @@
-name: Failure paths
+# Failure paths. Dispatch only: most jobs here end in a non-success state on purpose,
+# to show the conclusion each job gets and which downstream conditions still run.
 
-# Dispatch only. Most jobs here end in a non-success state on purpose.
+name: Failure paths
 
 on:
   workflow_dispatch:
@@ -20,6 +21,14 @@ jobs:
       - name: Never reached
         run: echo "this line must not appear"
 
+      - name: Reached by a failure condition
+        if: ${{ failure() }}
+        run: echo "a step failed and this step still ran"
+
+      - name: Reached either way
+        if: ${{ always() }}
+        run: echo "this step runs after success and failure alike"
+
   tolerated:
     name: Tolerated job
     runs-on: ubuntu-latest
@@ -35,6 +44,18 @@ jobs:
     steps:
       - name: Sleeps past the job timeout
         run: sleep 120
+
+  slow-step:
+    name: Step timeout
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Sleeps past its own timeout
+        timeout-minutes: 1
+        run: sleep 90
+
+      - name: Never reached
+        run: echo "this line must not appear"
 
   skipped:
     name: Needs a failing job
@@ -61,9 +82,18 @@ jobs:
       - name: Reached
         run: echo "a tolerated job counts as success for needs"
 
+  unless-cancelled:
+    name: Runs unless cancelled
+    needs: broken
+    if: ${{ ! cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reached
+        run: echo "upstream failed, nothing was cancelled, and this job ran"
+
   summary:
     name: Always runs
-    needs: [broken, tolerated, slow, skipped, after-failure, after-tolerated]
+    needs: [broken, tolerated, slow, slow-step, skipped, after-failure, after-tolerated, unless-cancelled]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
