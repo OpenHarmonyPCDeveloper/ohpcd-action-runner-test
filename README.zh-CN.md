@@ -67,7 +67,7 @@ OHPCD CI 服务的工作流测试样例。`.github/workflows` 下的每个文件
 ## 与 GitHub Actions 的差别
 
 - 工位：`ubuntu-*`、`windows-*` 和 `macos-*` 标签按操作系统选择工位，不启动虚拟机，也不安装工位上没有的工具。`self-hosted` 会被忽略。其他标签是工位必须具备的能力；本仓库的 `edge` 和 `harmonyos` 是示例，需要分配到你自己的工位上。
-- 检出：`actions/checkout` 从服务取仓库的压缩包。工作目录里没有 `.git`，`git log`、`git describe` 这样的命令不可用。子模块、LFS 文件、标签、稀疏检出和深于一个提交的历史都不可用。`hashFiles()` 对检出的文件有效。
+- 检出：`actions/checkout` 取仓库的压缩包，由工位直接向托管平台取，或者经服务转发，取决于服务的配置。工作目录里没有 `.git`，`git log`、`git describe` 这样的命令不可用。子模块、LFS 文件、标签、稀疏检出和深于一个提交的历史都不可用。`hashFiles()` 对检出的文件有效。
 - 动作：复合动作的运行方式与 GitHub 相同。JavaScript 动作使用工位上安装的 `node`，不执行 `pre` 和 `post` 钩子。不支持 Docker 动作和本地的 JavaScript 动作。
 - 容器：`container` 和 `services` 会被接受，但用到它们的作业在 `Set up job` 步骤失败。
 - 表达式没有算术运算，`1 + 2` 是语法错误。输入的值在运行时是字符串，与 GitHub 相同，需要数字时用 `fromJSON()` 转换。

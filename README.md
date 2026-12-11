@@ -67,7 +67,7 @@ A workflow can be disabled on the repository's page. A disabled workflow is star
 ## Differences from GitHub Actions
 
 - Workers: the `ubuntu-*`, `windows-*` and `macos-*` labels select a worker by operating system. No virtual machine is started, and no tools beyond those on the worker are installed. `self-hosted` is ignored. Any other label is a capability that the worker must have; `edge` and `harmonyos` in this repository are examples, to be assigned to your own workers.
-- Checkout: `actions/checkout` fetches an archive of the repository from the service. The working directory has no `.git` directory, so commands such as `git log` and `git describe` do not work. Submodules, LFS files, tags, sparse checkout and a history deeper than one commit are not available. `hashFiles()` works on the checked-out files.
+- Checkout: `actions/checkout` fetches an archive of the repository, either directly from the hosting platform or through the service, depending on how the service is configured. The working directory has no `.git` directory, so commands such as `git log` and `git describe` do not work. Submodules, LFS files, tags, sparse checkout and a history deeper than one commit are not available. `hashFiles()` works on the checked-out files.
 - Actions: a composite action runs as on GitHub. A JavaScript action uses the `node` installed on the worker, and its `pre` and `post` hooks are not run. Docker actions and local JavaScript actions are not supported.
 - Containers: `container` and `services` are accepted, but a job that needs them fails at the `Set up job` step.
 - Expressions have no arithmetic: `1 + 2` is a syntax error. The value of an input is a string at run time, as on GitHub, so convert it with `fromJSON()` where a number is required.
