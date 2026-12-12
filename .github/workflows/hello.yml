@@ -1,0 +1,80 @@
+# Hello Harmony in C++: a program is compiled on the worker and run there.
+# The worker needs a C++ compiler on its path. A HarmonyOS worker also needs the code signing tool
+# of its command line tools, because the system runs a program only when it carries a code signature.
+# Only sh is assumed.
+
+name: Hello Harmony (C++)
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  hello:
+    name: Compile and run
+    # `group` names a worker group of the service. The job then runs on the workers of that group
+    # only, here the HarmonyOS devices, and not on any other worker with the harmonyos capability.
+    runs-on:
+      group: device-1897
+      labels: [self-hosted, harmonyos]
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Compile, sign and run the program
+        shell: sh
+        run: |
+          set -eu
+
+          compiler=""
+          for name in clang++ g++ c++; do
+            if command -v "$name" > /dev/null 2>&1; then
+              compiler=$(command -v "$name")
+              break
+            fi
+          done
+          if [ -z "$compiler" ]; then
+            echo "::error::No C++ compiler on this worker. clang++, g++ and c++ were not found on the path."
+            exit 1
+          fi
+          echo "compiler: $compiler"
+          "$compiler" --version | head -n 1
+
+          "$compiler" -std=c++17 -O2 hello.cpp -o hello
+
+          # A HarmonyOS system refuses to run a program that carries no code signature (exit code 126).
+          # The program is then signed with the tool of the command line tools, if the worker has it,
+          # and started again.
+          signer=$(command -v binary-sign-tool || true)
+          set +e
+          ./hello > hello.out 2>&1
+          code=$?
+          set -e
+          if [ "$code" -eq 126 ] && [ -n "$signer" ]; then
+            echo "The system refused to run the program without a code signature. Signing it with $signer."
+            "$signer" sign -inFile hello -outFile hello.signed -selfSign 1
+            mv hello.signed hello
+            chmod +x hello
+            set +e
+            ./hello > hello.out 2>&1
+            code=$?
+            set -e
+          fi
+          if [ "$code" -ne 0 ]; then
+            if [ "$code" -eq 126 ] && [ -z "$signer" ]; then
+              echo "::error::The system refused to run the program without a code signature, and the worker has no binary-sign-tool on its path."
+            else
+              echo "::error::The program did not run. Exit code: $code."
+            fi
+            cat hello.out
+            exit 1
+          fi
+
+          result=$(cat hello.out)
+          echo "The program printed: $result"
+          if [ "$result" != "hello harmony!" ]; then
+            echo "::error::The program printed something else than hello harmony!"
+            exit 1
+          fi
