@@ -7,6 +7,11 @@ name: Hello Harmony (C++, runner registered with GitHub)
 
 on:
   workflow_dispatch:
+    inputs:
+      hold_seconds:
+        description: Seconds to wait before compiling. Only to try cancelling the job while it runs; 0 otherwise.
+        type: string
+        default: "0"
 
 # The job reads this repository when it checks it out. A private repository is not readable without that,
 # and the token of the job gets no other permission.
@@ -47,6 +52,13 @@ jobs:
           fi
           echo "compiler: $compiler"
           "$compiler" --version | head -n 1
+
+          hold="${{ inputs.hold_seconds }}"
+          case "$hold" in ''|*[!0-9]*) hold=0 ;; esac
+          if [ "$hold" -gt 0 ]; then
+            echo "waiting $hold seconds before compiling"
+            sleep "$hold"
+          fi
 
           "$compiler" -std=c++17 -O2 hello.cpp -o hello
 
