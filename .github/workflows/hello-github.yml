@@ -71,3 +71,9 @@ jobs:
 
           "$compiler" -std=c++17 -O2 hello_test.cpp -o hello_test
           ./hello_test
+
+      - name: A step that fails on purpose
+        shell: sh
+        run: |
+          echo "this step fails on purpose"
+          exit 3
