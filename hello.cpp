@@ -1,8 +1,10 @@
-// Hello Harmony in C++. The workflow in .github/workflows/hello.yml compiles this file on the
-// worker and runs the program there.
+// Hello Harmony in C++. The workflows in .github/workflows compile this file on the runner and run
+// the program there. The text comes from greeting.hpp, which hello_test.cpp checks.
 #include <iostream>
 
+#include "greeting.hpp"
+
 int main() {
-    std::cout << "hello harmony!" << std::endl;
+    std::cout << greeting() << std::endl;
     return 0;
 }

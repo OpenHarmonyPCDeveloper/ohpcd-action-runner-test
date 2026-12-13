@@ -1,0 +1,70 @@
+# Hello Harmony in C++, run by a runner that is registered with GitHub directly.
+# The job goes to the runners that carry every label below. The runner needs a C++ compiler.
+# A HarmonyOS device has one once its command line tools are installed, but a job does not find it
+# on its path, so the second step below adds it. Only sh is assumed.
+
+name: Hello Harmony (C++, runner registered with GitHub)
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  hello:
+    name: Compile and run
+    runs-on: [self-hosted, ohpcd]
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Put the compiler of the command line tools on the path
+        shell: sh
+        run: |
+          # On a HarmonyOS device, the command line tools keep their compiler outside the path of
+          # a job. The directory of the compiler is added to the path of the steps that follow.
+          # On a machine that has no such directory, this step changes nothing.
+          for directory in /storage/Users/currentUser/usr/local/commandline-tools/current/sdk/*/openharmony/native/llvm/bin; do
+            if [ -x "$directory/clang++" ]; then
+              echo "$directory" >> "$GITHUB_PATH"
+              echo "compiler directory: $directory"
+            fi
+          done
+
+      - name: Compile and run the program
+        shell: sh
+        run: |
+          set -eu
+
+          compiler=$(command -v clang++ 2> /dev/null || command -v g++ 2> /dev/null || command -v c++ 2> /dev/null || true)
+          if [ -z "$compiler" ]; then
+            echo "::error::No C++ compiler on this runner. clang++, g++ and c++ were not found on the path."
+            exit 1
+          fi
+          echo "compiler: $compiler"
+          "$compiler" --version | head -n 1
+
+          "$compiler" -std=c++17 -O2 hello.cpp -o hello
+
+          ./hello > hello.out
+          result=$(cat hello.out)
+          echo "The program printed: $result"
+          if [ "$result" != "hello harmony!" ]; then
+            echo "::error::The program printed something else than hello harmony!"
+            exit 1
+          fi
+
+      - name: Compile and run the test cases
+        shell: sh
+        run: |
+          set -eu
+
+          compiler=$(command -v clang++ 2> /dev/null || command -v g++ 2> /dev/null || command -v c++ 2> /dev/null || true)
+          if [ -z "$compiler" ]; then
+            echo "::error::No C++ compiler on this runner. clang++, g++ and c++ were not found on the path."
+            exit 1
+          fi
+
+          "$compiler" -std=c++17 -O2 hello_test.cpp -o hello_test
+          ./hello_test

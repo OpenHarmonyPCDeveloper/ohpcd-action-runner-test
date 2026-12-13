@@ -12,11 +12,12 @@ OHPCD CI 服务的工作流测试样例。`.github/workflows` 下的每个文件
 | [`edge.yml`](.github/workflows/edge.yml) | `[self-hosted, linux, edge]` | 手动 | 有可写目录的 Linux 工位；用 `GITHUB_ENV` 与 `GITHUB_OUTPUT` 在步骤之间传值；步骤摘要 |
 | [`harmonyos.yml`](.github/workflows/harmonyos.yml) | `[self-hosted, harmonyos]` | 手动 | 只用 `sh` 的鸿蒙工位；`runner` 上下文 |
 | [`hello.yml`](.github/workflows/hello.yml) | 工位组 `device-1897`，`[self-hosted, harmonyos]` | 手动 | 在工位上编译 `hello.cpp`，并运行编译出的程序 |
+| [`hello-github.yml`](.github/workflows/hello-github.yml) | `[self-hosted, ohpcd]` | 手动 | 直接向 GitHub 登记的 runner 上运行同一个程序：在 runner 上编译 `hello.cpp` 与 `hello_test.cpp` 里的测试用例，并运行 |
 | [`failure.yml`](.github/workflows/failure.yml) | `ubuntu-latest` | 手动 | 作业的各种结束方式：步骤失败、容错作业、作业超时、步骤超时、依赖被跳过，以及之后仍会运行的条件 |
 | [`matrix.yml`](.github/workflows/matrix.yml) | `ubuntu-latest` | 手动 | 带 `exclude` 与 `include` 的矩阵；`fail-fast` 与 `max-parallel`；`strategy` 上下文；并发组；取消后仍会运行的步骤 |
 | [`features.yml`](.github/workflows/features.yml) | `ubuntu-latest` | 手动 | `actions/checkout`；本地复合动作，其中一个接收密钥；`hashFiles()`；四种类型的手动触发输入；工作流命令；问题匹配器；密钥与变量；环境 |
 
-一切正常时，`ci.yml`、`edge.yml`、`harmonyos.yml` 和 `hello.yml` 以成功结束。`hello.yml` 在工位没有 C++ 编译器时失败，并说明原因。`failure.yml` 按设计是红色的，只在需要比对结论时手动触发。`matrix.yml` 只在打开 `break_one_row` 时是红色的。
+一切正常时，`ci.yml`、`edge.yml`、`harmonyos.yml`、`hello.yml` 和 `hello-github.yml` 以成功结束。两个 `hello` 工作流在 runner 没有 C++ 编译器时失败，并说明原因。`failure.yml` 按设计是红色的，只在需要比对结论时手动触发。`matrix.yml` 只在打开 `break_one_row` 时是红色的。
 
 `features.yml` 会读取名为 `EXAMPLE_TOKEN` 的仓库密钥和名为 `EXAMPLE_TEXT` 的仓库变量（如果已定义）。它的 `preview` 作业使用名为 `preview` 的环境。
 

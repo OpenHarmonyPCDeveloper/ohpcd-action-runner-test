@@ -12,11 +12,12 @@ This copy lives on GitHub and starts nothing on its own: every workflow in it be
 | [`edge.yml`](.github/workflows/edge.yml) | `[self-hosted, linux, edge]` | manual | a Linux worker with a writable directory; values passed between steps with `GITHUB_ENV` and `GITHUB_OUTPUT`; a step summary |
 | [`harmonyos.yml`](.github/workflows/harmonyos.yml) | `[self-hosted, harmonyos]` | manual | a HarmonyOS worker with `sh` only; the `runner` context |
 | [`hello.yml`](.github/workflows/hello.yml) | worker group `device-1897`, `[self-hosted, harmonyos]` | manual | `hello.cpp` is compiled on the worker and the program is run there |
+| [`hello-github.yml`](.github/workflows/hello-github.yml) | `[self-hosted, ohpcd]` | manual | the same program on a runner that is registered with GitHub directly: `hello.cpp` and the test cases in `hello_test.cpp` are compiled on the runner and run there |
 | [`failure.yml`](.github/workflows/failure.yml) | `ubuntu-latest` | manual | the ways a job can end: a failing step, a tolerated job, a job timeout, a step timeout, a skipped dependency, and the conditions that still run afterwards |
 | [`matrix.yml`](.github/workflows/matrix.yml) | `ubuntu-latest` | manual | a matrix with `exclude` and `include`; `fail-fast` and `max-parallel`; the `strategy` context; a concurrency group; the steps that still run after a cancellation |
 | [`features.yml`](.github/workflows/features.yml) | `ubuntu-latest` | manual | `actions/checkout`; local composite actions, one of them given a secret; `hashFiles()`; dispatch inputs of four types; workflow commands; a problem matcher; secrets and variables; an environment |
 
-`ci.yml`, `edge.yml`, `harmonyos.yml` and `hello.yml` end in success when everything works. `hello.yml` fails, and says why, when its worker has no C++ compiler. `failure.yml` is red by design; dispatch it only to compare conclusions. `matrix.yml` is red only when `break_one_row` is turned on.
+`ci.yml`, `edge.yml`, `harmonyos.yml`, `hello.yml` and `hello-github.yml` end in success when everything works. The two `hello` workflows fail, and say why, when their runner has no C++ compiler. `failure.yml` is red by design; dispatch it only to compare conclusions. `matrix.yml` is red only when `break_one_row` is turned on.
 
 `features.yml` reads a repository secret named `EXAMPLE_TOKEN` and a repository variable named `EXAMPLE_TEXT` when they exist. Its `preview` job uses an environment named `preview`.
 
