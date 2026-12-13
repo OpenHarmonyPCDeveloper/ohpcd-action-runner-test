@@ -8,7 +8,10 @@ name: Hello Harmony (C++, runner registered with GitHub)
 on:
   workflow_dispatch:
 
-permissions: {}
+# The job reads this repository when it checks it out. A private repository is not readable without that,
+# and the token of the job gets no other permission.
+permissions:
+  contents: read
 
 jobs:
   hello:
