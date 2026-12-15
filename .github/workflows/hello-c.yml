@@ -1,0 +1,74 @@
+# Hello Harmony in C: a minimal C program is compiled on the worker and run there, and its test
+# cases are compiled and run there as well. The worker needs a C compiler. A HarmonyOS worker has
+# one once its command line tools are installed, but a job does not find it on its path, so the
+# first step below adds it. Only sh is assumed.
+
+name: Hello Harmony (C)
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  hello:
+    name: Compile and run
+    # `group` names a worker group of the service. The job then runs on the workers of that group
+    # only, here the HarmonyOS devices, and not on any other worker with the harmonyos capability.
+    runs-on:
+      group: device-1897
+      labels: [self-hosted, harmonyos]
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Put the compiler of the command line tools on the path
+        shell: sh
+        run: |
+          # On a HarmonyOS worker, the command line tools keep their compiler outside the path of
+          # a job. The directory of the compiler is added to the path of the steps that follow.
+          # On a machine that has no such directory, this step changes nothing.
+          for directory in /storage/Users/currentUser/usr/local/commandline-tools/current/sdk/*/openharmony/native/llvm/bin; do
+            if [ -x "$directory/clang" ]; then
+              echo "$directory" >> "$GITHUB_PATH"
+              echo "compiler directory: $directory"
+            fi
+          done
+
+      - name: Compile and run the program
+        shell: sh
+        run: |
+          set -eu
+
+          compiler=$(command -v clang 2> /dev/null || command -v gcc 2> /dev/null || command -v cc 2> /dev/null || true)
+          if [ -z "$compiler" ]; then
+            echo "::error::No C compiler on this worker. clang, gcc and cc were not found on the path."
+            exit 1
+          fi
+          echo "compiler: $compiler"
+          "$compiler" --version | head -n 1
+
+          "$compiler" -std=c11 -O2 -Wall -Wextra greet.c hello.c -o hello
+
+          ./hello > hello.out
+          result=$(cat hello.out)
+          echo "The program printed: $result"
+          if [ "$result" != "hello harmony!" ]; then
+            echo "::error::The program printed something else than hello harmony!"
+            exit 1
+          fi
+
+      - name: Compile and run the test cases
+        shell: sh
+        run: |
+          set -eu
+
+          compiler=$(command -v clang 2> /dev/null || command -v gcc 2> /dev/null || command -v cc 2> /dev/null || true)
+          if [ -z "$compiler" ]; then
+            echo "::error::No C compiler on this worker. clang, gcc and cc were not found on the path."
+            exit 1
+          fi
+
+          "$compiler" -std=c11 -O2 -Wall -Wextra greet.c hello_c_test.c -o hello_c_test
+          ./hello_c_test
