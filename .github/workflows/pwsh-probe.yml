@@ -1,0 +1,71 @@
+# Temporary: probe how PowerShell on the hosted Windows image reports the exit code of a
+# dot-sourced script, and how long pwsh takes to start. Dispatch only; the self-hosted
+# runner is not used.
+name: pwsh-probe
+on:
+  workflow_dispatch:
+
+permissions: {}
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - name: Probe exit codes and start-up time
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'continue'
+          "version: " + $PSVersionTable.PSVersion.ToString()
+          "pwsh: " + (Get-Command pwsh).Source
+          "powershell: " + (Get-Command powershell).Source
+          "native error action preference: [" + $PSNativeCommandUseErrorActionPreference + "]"
+          "profiles: " + (($PROFILE.PSObject.Properties | ForEach-Object { $_.Name + '=' + (Test-Path -LiteralPath $_.Value) }) -join ' ')
+          $dir = Join-Path $env:RUNNER_TEMP 'probe'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $script = Join-Path $dir 'step.ps1'
+          $body = "`$ErrorActionPreference = 'stop'`ncmd /c exit 3`nWrite-Output done`nWrite-Output `$PSVersionTable.PSVersion.Major`nif ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit `$LASTEXITCODE }`n"
+          [System.IO.File]::WriteAllText($script, $body, [System.Text.UTF8Encoding]::new($true))
+          $script2 = Join-Path $dir 'last.ps1'
+          $body2 = "`$ErrorActionPreference = 'stop'`ncmd /c exit 3`nWrite-Output ('last=' + `$LASTEXITCODE)`n"
+          [System.IO.File]::WriteAllText($script2, $body2, [System.Text.UTF8Encoding]::new($true))
+          $pwsh = (Get-Command pwsh).Source
+          $powershell = (Get-Command powershell).Source
+          $prefix = '[Console]::OutputEncoding=[Text.Encoding]::UTF8; '
+          function Invoke-Probe([string]$label, [string]$file, [string[]]$arguments, [bool]$minimal) {
+            $psi = [System.Diagnostics.ProcessStartInfo]::new()
+            $psi.FileName = $file
+            foreach ($a in $arguments) { $psi.ArgumentList.Add($a) }
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            if ($minimal) {
+              $psi.EnvironmentVariables.Clear()
+              $psi.EnvironmentVariables['PATHEXT'] = '.COM;.EXE;.BAT;.CMD'
+              $psi.EnvironmentVariables['SystemRoot'] = $env:SystemRoot
+              $psi.EnvironmentVariables['PATH'] = (Split-Path $pwsh) + ';' + (Split-Path $powershell) + ';' + $env:SystemRoot + '\System32'
+            }
+            $p = [System.Diagnostics.Process]::Start($psi)
+            $outTask = $p.StandardOutput.ReadToEndAsync()
+            $errTask = $p.StandardError.ReadToEndAsync()
+            $p.WaitForExit()
+            '{0}: exit={1} out=[{2}] err=[{3}]' -f $label, $p.ExitCode, $outTask.Result.Trim(), $errTask.Result.Trim()
+          }
+          foreach ($minimal in $false, $true) {
+            $tag = if ($minimal) { 'minimal' } else { 'full' }
+            Invoke-Probe "$tag A pwsh -NoProfile -Command . script" $pwsh @('-NoProfile', '-Command', ". '$script'") $minimal
+            Invoke-Probe "$tag G pwsh runner arguments" $pwsh @('-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Unrestricted', '-command', ". '$script'") $minimal
+            Invoke-Probe "$tag B pwsh ours (prefix)" $pwsh @('-ExecutionPolicy', 'Unrestricted', '-command', $prefix + ". '$script'") $minimal
+            Invoke-Probe "$tag H pwsh ours + NoProfile (prefix)" $pwsh @('-NoProfile', '-ExecutionPolicy', 'Unrestricted', '-command', $prefix + ". '$script'") $minimal
+            Invoke-Probe "$tag C pwsh ours (no prefix)" $pwsh @('-ExecutionPolicy', 'Unrestricted', '-command', ". '$script'") $minimal
+            Invoke-Probe "$tag D pwsh -File script" $pwsh @('-ExecutionPolicy', 'Unrestricted', '-File', $script) $minimal
+            Invoke-Probe "$tag E pwsh inline" $pwsh @('-NoProfile', '-Command', 'cmd /c exit 3; if ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit $LASTEXITCODE }') $minimal
+            Invoke-Probe "$tag I pwsh prints LASTEXITCODE" $pwsh @('-ExecutionPolicy', 'Unrestricted', '-command', $prefix + ". '$script2'") $minimal
+            Invoke-Probe "$tag F powershell 5.1 -NoProfile -Command . script" $powershell @('-NoProfile', '-Command', ". '$script'") $minimal
+          }
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          1..3 | ForEach-Object {
+            $psi = [System.Diagnostics.ProcessStartInfo]::new($pwsh, '-NoProfile -Command "exit 0"')
+            $psi.UseShellExecute = $false
+            $p = [System.Diagnostics.Process]::Start($psi)
+            $p.WaitForExit()
+          }
+          'pwsh start x3: {0} ms' -f $sw.ElapsedMilliseconds
