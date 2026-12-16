@@ -69,3 +69,37 @@ jobs:
             $p.WaitForExit()
           }
           'pwsh start x3: {0} ms' -f $sw.ElapsedMilliseconds
+  real-steps:
+    runs-on: windows-latest
+    steps:
+      - name: pwsh native exit 3
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          cmd /c exit 3
+          Write-Output after-native
+      - name: pwsh explicit exit 3
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Write-Output before-exit
+          exit 3
+      - name: powershell native exit 3
+        continue-on-error: true
+        shell: powershell
+        run: |
+          cmd /c exit 3
+          Write-Output after-native
+      - name: bash native exit 3
+        continue-on-error: true
+        shell: bash
+        run: |
+          sh -c 'exit 3'
+          echo after-native
+      - name: pwsh native exit 3 then check
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          cmd /c exit 3
+          Write-Output "code=$LASTEXITCODE"
+          exit $LASTEXITCODE
